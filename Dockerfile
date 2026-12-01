@@ -37,8 +37,13 @@ RUN dnf -y install \
       which time diffutils patch sed grep findutils coreutils util-linux \
       && dnf -y clean all
 
-# ---- run as uid 3001 (NexGen3D on the NAS) ----
-RUN groupadd -g 3001 dev && useradd -u 3001 -g 3001 -d /home/dev -m -s /bin/bash dev
-USER 3001:3001
-ENV HOME=/home/dev
+# ---- run as root so data paths match the TrueNAS compose mounts under /root/... ----
+# The TrueNAS app mounts config/session/auth at /root/.config/opencode,
+# /root/.local/share/opencode, etc. OpenCode resolves its global config from
+# $HOME/.config/opencode (or $XDG_CONFIG_HOME/opencode), so HOME must be /root
+# or the process looks in an empty home and sees no sessions/endpoints/auth.
+USER root
+ENV HOME=/root
 WORKDIR /workspace
+
+CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
