@@ -1,6 +1,6 @@
 # opencode-fedora-dev
 
-Prebuilt OpenCode development environment: **Fedora 45 + full toolchain + OpenCode CLI**, running as uid 3001.
+Prebuilt OpenCode development environment: **Fedora 45 + full toolchain + OpenCode CLI**.
 
 Built by GitHub Actions, published to GHCR. Pull it, run it, develop.
 
@@ -9,16 +9,16 @@ Built by GitHub Actions, published to GHCR. Pull it, run it, develop.
 ```bash
 docker run -it --rm \
   -v $(pwd):/workspace \
-  ghcr.io/nexgen-3d-printing/opencode-dev:latest
+  ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
 ```
 
 Or for a persistent dev container:
 
 ```bash
-docker run -d --name opencode-dev \
+docker run -d --name opencode \
   -v ~/projects:/workspace \
   -p 4096:4096 \
-  ghcr.io/nexgen-3d-printing/opencode-dev:latest
+  ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
 ```
 
 ## What's inside
@@ -61,22 +61,20 @@ services:
     container_name: opencode
     image: ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
     pull_policy: missing
-    user: '3001:3001'
     ports:
       - '42000:4096'
     environment:
-      HOME: /home/dev
       OPENCODE_PASSWORD: your-password-here
     extra_hosts:
       - host.docker.internal:host-gateway
     restart: unless-stopped
     volumes:
-      - /mnt/Media-Storage/App_Data/OpenCode/config:/home/dev/.config/opencode
-      - /mnt/Media-Storage/App_Data/OpenCode/data:/home/dev/.local/share/opencode
-      - /mnt/Media-Storage/App_Data/OpenCode/state:/home/dev/.local/state/opencode
-      - /mnt/Media-Storage/App_Data/OpenCode/cache:/home/dev/.cache
-      - /mnt/Media-Storage/App_Data/OpenCode/projects:/workspace
-      - /mnt/Media-Storage/App_Data/OpenCode/ssh:/home/dev/.ssh
+      - /mnt/Your-Storage-Pool/OpenCode/config:/root/.config/opencode
+      - /mnt/Your-Storage-Pool/OpenCode/data:/root/.local/share/opencode
+      - /mnt/Your-Storage-Pool/OpenCode/state:/root/.local/state/opencode
+      - /mnt/Your-Storage-Pool/OpenCode/cache:/root/.cache
+      - /mnt/Your-Storage-Pool/OpenCode/projects:/workspace
+      - /mnt/Your-Storage-Pool/OpenCode/ssh:/root/.ssh
     working_dir: /workspace
 x-portals:
   - host: 192.168.0.21
@@ -91,12 +89,11 @@ x-portals:
 1. **Create the data directories first** (on the NAS, before installing the app):
 
    ```bash
-   mkdir -p /mnt/Media-Storage/App_Data/OpenCode/{config,data,state,cache,projects,ssh}
-   chown -R 3001:3001 /mnt/Media-Storage/App_Data/OpenCode
-   chmod 700 /mnt/Media-Storage/App_Data/OpenCode/ssh
+   mkdir -p /mnt/Your-Storage-Pool/OpenCode/{config,data,state,cache,projects,ssh}
+   chmod 700 /mnt/Your-Storage-Pool/OpenCode/ssh
    ```
 
-2. **Why uid 3001?** The image runs as uid/gid 3001. On TrueNAS with `acltype=posix` datasets, POSIX ownership gates SMB/NFS access — files created by the container must be owned by a real user on the dataset. If your username maps to a different uid, change `user:` and the `chown` above to match.
+2. **Running as root:** The examples above run the container as root (the default). If you're on a TrueNAS dataset with `acltype=posix` and need files to be accessible over SMB by a specific user, set `user: '<uid>:<gid>'` in the compose file and adjust the volume targets to match that user's home directory (e.g. `/home/yourname/.config/opencode`). The image works either way — it just needs the target paths to exist and be writable.
 
 3. **Updates:** The GitHub Action pushes new builds to GHCR weekly (and on any Dockerfile change). TrueNAS detects the new digest automatically — you'll see an "update available" badge in Apps → OpenCode. Click **Upgrade** to pull and recreate. No manual rebuilds needed.
 

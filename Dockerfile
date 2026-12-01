@@ -13,12 +13,12 @@ LABEL dev.opencode.upstream.version="${OPENCODE_VERSION}"
 
 # ---- fetch and verify the official glibc build ----
 RUN dnf -y install curl tar xz && \
-    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64-baseline.tar.gz" -o /tmp/opencode.tar.gz && \
+    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64-baseline.tar.gz" -o /tmp/opencode-linux-x64-baseline.tar.gz && \
     curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/SHA256SUMS" -o /tmp/SHA256SUMS && \
     cd /tmp && grep "opencode-linux-x64-baseline.tar.gz" SHA256SUMS | sha256sum -c - && \
-    tar xzf opencode.tar.gz && \
+    tar xzf opencode-linux-x64-baseline.tar.gz && \
     install -m 755 opencode /usr/local/bin/opencode && \
-    rm -f /tmp/opencode.tar.gz /tmp/SHA256SUMS /tmp/opencode && \
+    rm -f /tmp/opencode-linux-x64-baseline.tar.gz /tmp/SHA256SUMS /tmp/opencode && \
     dnf -y remove curl && dnf -y clean all
 
 # ---- full dev toolchain (edit this to add/remove tools) ----
