@@ -4,6 +4,7 @@
 
 ARG OPENCODE_VERSION=2.4.3
 FROM fedora:45
+ARG OPENCODE_VERSION
 
 LABEL org.opencontainers.image.title="opencode-fedora-dev"
 LABEL org.opencontainers.image.description="OpenCode dev environment: Fedora 45 + full toolchain"
