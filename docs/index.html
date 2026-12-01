@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>opencode-fedora-dev — Full Dev Environment for OpenCode</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d29922;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 0 2rem; }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    padding: 5rem 0 4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero h1 {
+    font-size: 2.8rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .hero h1 .fedora { color: var(--orange); }
+  .hero p.subtitle {
+    font-size: 1.25rem;
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 2rem;
+  }
+  .badge-row { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-bottom: 2.5rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2rem;
+    padding: 0.35rem 1rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.green { background: var(--green); }
+  .dot.blue { background: var(--accent); }
+  .dot.orange { background: var(--orange); }
+
+  .cta-row { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block;
+    padding: 0.7rem 1.6rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-primary { background: var(--accent); color: #0d1117; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+  /* Sections */
+  section { padding: 3.5rem 0; }
+  section + section { border-top: 1px solid var(--border); }
+  h2 { font-size: 1.6rem; margin-bottom: 1.25rem; }
+  h3 { font-size: 1.15rem; margin: 1.5rem 0 0.6rem; }
+  p { color: var(--muted); margin-bottom: 1rem; }
+  p strong, li strong { color: var(--text); }
+
+  /* Code blocks */
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    overflow-x: auto;
+    margin: 1rem 0 1.5rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    color: var(--accent);
+  }
+  pre code { color: var(--text); }
+  code.inline {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.85em;
+  }
+
+  /* Tool grid */
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .tool-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+  }
+  .tool-card h4 {
+    font-size: 0.95rem;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+  }
+  .tool-card ul { list-style: none; }
+  .tool-card li {
+    font-size: 0.85rem;
+    color: var(--muted);
+    padding: 0.15rem 0;
+  }
+  .tool-card li::before { content: "· "; color: var(--border); }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--text); font-weight: 600; }
+  td { color: var(--muted); }
+  td code { font-size: 0.85em; }
+
+  /* How it works */
+  .steps { counter-reset: step; list-style: none; margin: 1.5rem 0; }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 3rem;
+    margin-bottom: 1.25rem;
+    color: var(--muted);
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0; top: 0;
+    width: 2rem; height: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--accent);
+  }
+  .steps li strong { color: var(--text); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 2.5rem 0;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 2rem; }
+    .tool-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>OpenCode <span class="fedora">Fedora</span> Dev</h1>
+    <p class="subtitle">A complete development environment for <strong>OpenCode</strong>, built on <strong>Fedora&nbsp;45</strong>. One image, every toolchain, zero setup.</p>
+    <div class="badge-row">
+      <span class="badge"><span class="dot green"></span> Fedora 45</span>
+      <span class="badge"><span class="dot blue"></span> glibc / x86-64</span>
+      <span class="badge"><span class="dot orange"></span> uid 3001</span>
+      <span class="badge">~1.3 GB compressed</span>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#quickstart">Quick Start</a>
+      <a class="btn btn-secondary" href="https://github.com/NexGen-3D-Printing/opencode-fedora-dev">View on GitHub</a>
+    </div>
+  </div>
+
+  <!-- What is this -->
+  <section id="what">
+    <h2>What is this?</h2>
+    <p>The official OpenCode Docker image is intentionally minimal — just the CLI binary and <code class="inline">ripgrep</code> on Alpine. No git, no Python, no Node, no compilers. That's by design: OpenCode expects <em>your</em> project to define its own toolchain.</p>
+    <p><strong>opencode-fedora-dev</strong> flips that assumption. It's a full-featured Linux development environment with OpenCode pre-installed and verified. You get a working shell where every language runtime, build system, and debugging tool is already there — so you can start coding immediately instead of spending your first session running <code class="inline">apt install</code>.</p>
+    <p>It's built on <strong>Fedora 45</strong> (glibc, dnf), not Alpine (musl, apk). That means any prebuilt binary from any vendor — CUDA toolkits, Go releases, C++ SDKs — runs natively without compatibility shims.</p>
+  </section>
+
+  <!-- Quick start -->
+  <section id="quickstart">
+    <h2>Quick Start</h2>
+    <h3>Try it in 10 seconds</h3>
+<pre><code>docker run -it --rm \
+  ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest</code></pre>
+
+    <h3>Mount your projects</h3>
+<pre><code>docker run -it --rm \
+  -v $(pwd):/workspace \
+  ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest</code></pre>
+
+    <h3>Persistent dev container</h3>
+<pre><code>docker run -d --name opencode \
+  -v ~/projects:/workspace \
+  -p 4096:4096 \
+  ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
+
+# then connect to OpenCode at http://localhost:4096</code></pre>
+
+    <h3>TrueNAS custom app</h3>
+<pre><code>services:
+  opencode:
+    image: ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
+    pull_policy: missing
+    user: '3001:3001'
+    ports:
+      - '42000:4096'
+    volumes:
+      - /mnt/Media-Storage/App_Data/OpenCode/projects:/workspace</code></pre>
+  </section>
+
+  <!-- Tools -->
+  <section id="tools">
+    <h2>What's Inside</h2>
+    <p>Every tool is installed from Fedora 45's official repositories via <code class="inline">dnf</code>. OpenCode itself is the official glibc binary, fetched from the upstream release and <strong>verified against SHA256SUMS</strong> at build time.</p>
+    <div class="tool-grid">
+      <div class="tool-card">
+        <h4>Languages &amp; Runtimes</h4>
+        <ul>
+          <li>Python 3.15 + pip + uv</li>
+          <li>Node.js 22 + npm + pnpm</li>
+          <li>Go 1.27</li>
+          <li>Rust 1.100 + cargo + clippy</li>
+          <li>Java 25 (OpenJDK)</li>
+          <li>PHP 8.5</li>
+          <li>Ruby 4.0</li>
+          <li>Perl, Lua</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Build Systems</h4>
+        <ul>
+          <li>gcc / g++ (C/C++)</li>
+          <li>cmake 4.x + ninja</li>
+          <li>make, autoconf, automake, libtool</li>
+          <li>pkgconf, meson</li>
+          <li>maven, gradle (Java)</li>
+          <li>kernel-headers, glibc-devel</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Version Control</h4>
+        <ul>
+          <li>git 2.56 + git-lfs</li>
+          <li>safe.directory configured for bind mounts</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Containers</h4>
+        <ul>
+          <li>docker CLI</li>
+          <li>podman</li>
+          <li>buildah, skopeo</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Search &amp; Navigation</h4>
+        <ul>
+          <li>ripgrep, fd-find</li>
+          <li>fzf (fuzzy finder)</li>
+          <li>bat (syntax-highlighted cat)</li>
+          <li>eza (modern ls)</li>
+          <li>tree, less, file</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Networking &amp; Diagnostics</h4>
+        <ul>
+          <li>curl, wget, httpie</li>
+          <li>openssh-clients, sshpass</li>
+          <li>strace, lsof, htop</li>
+          <li>iproute, net-tools, bind-utils</li>
+          <li>nmap-ncat, socat</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Databases &amp; Data</h4>
+        <ul>
+          <li>sqlite + libpq</li>
+          <li>postgresql client</li>
+          <li>mariadb client</li>
+          <li>protobuf-compiler</li>
+        </ul>
+      </div>
+      <div class="tool-card">
+        <h4>Utilities</h4>
+        <ul>
+          <li>jq, yq (JSON/YAML)</li>
+          <li>rsync, zip/unzip, zstd, xz, p7zip</li>
+          <li>vim, nano</li>
+          <li>shellcheck, which, time</li>
+          <li>diffutils, patch, dos2unix</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how">
+    <h2>How Updates Work</h2>
+    <ol class="steps">
+      <li><strong>A new OpenCode release ships</strong> — or you edit the Dockerfile to add a tool.</li>
+      <li><strong>GitHub Actions builds the image</strong> — fetches the verified binary, installs the toolchain, smoke-tests the result.</li>
+      <li><strong>The image is pushed to GHCR</strong> — tagged with the version and <code class="inline">:latest</code>.</li>
+      <li><strong>Your NAS detects the update</strong> — TrueNAS compares repo digests and shows an "update available" badge in the Apps UI.</li>
+      <li><strong>You click Upgrade</strong> — one click pulls the new image and recreates the container. Done.</li>
+    </ol>
+    <p>No manual rebuilds, no SSH into the NAS, no pulling tarballs. The build pipeline lives entirely in <a href="https://github.com/NexGen-3D-Printing/opencode-fedora-dev/blob/main/.github/workflows/build.yml"><code class="inline">.github/workflows/build.yml</code></a>.</p>
+  </section>
+
+  <!-- Tags -->
+  <section id="tags">
+    <h2>Image Tags</h2>
+    <table>
+      <thead><tr><th>Tag</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>:latest</code></td><td>Most recent successful build</td></tr>
+        <tr><td><code>:2.4.3</code></td><td>Pinned to a specific OpenCode version</td></tr>
+      </tbody>
+    </table>
+    <p>Pin a version tag for reproducibility, or track <code>:latest</code> and let the GUI upgrade flow handle updates.</p>
+  </section>
+
+  <!-- Adding tools -->
+  <section id="add-tool">
+    <h2>Adding a Tool</h2>
+    <p>The entire toolchain is defined by one <code class="inline">dnf install</code> line in the <a href="https://github.com/NexGen-3D-Printing/opencode-fedora-dev/blob/main/Dockerfile">Dockerfile</a>. To add a package:</p>
+    <ol class="steps">
+      <li>Find the Fedora package name: <code class="inline">dnf search &lt;tool&gt;</code> (or check <a href="https://src.fedoraproject.org/packages">src.fedoraproject.org</a>)</li>
+      <li>Add it to the install line in the Dockerfile</li>
+      <li>Push to <code class="inline">main</code> — the Action rebuilds automatically</li>
+      <li>Upgrade through your GUI when the badge appears</li>
+    </ol>
+  </section>
+
+  <!-- TrueNAS Scale -->
+  <section id="truenas">
+    <h2>TrueNAS Scale</h2>
+    <p>Install as a custom app with one compose file. The image runs as uid 3001 so files stay accessible over SMB on POSIX datasets.</p>
+
+    <h3>1. Create data directories</h3>
+<pre><code>mkdir -p /mnt/Media-Storage/App_Data/OpenCode/{config,data,state,cache,projects,ssh}
+chown -R 3001:3001 /mnt/Media-Storage/App_Data/OpenCode
+chmod 700 /mnt/Media-Storage/App_Data/OpenCode/ssh</code></pre>
+
+    <h3>2. Add the custom app</h3>
+    <p>Apps → Add Apps → Custom App, paste this compose:</p>
+<pre><code>services:
+  opencode:
+    container_name: opencode
+    image: ghcr.io/nexgen-3d-printing/opencode-fedora-dev:latest
+    pull_policy: missing
+    user: '3001:3001'
+    ports:
+      - '42000:4096'
+    environment:
+      HOME: /home/dev
+      OPENCODE_PASSWORD: your-password-here
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+    volumes:
+      - /mnt/Media-Storage/App_Data/OpenCode/config:/home/dev/.config/opencode
+      - /mnt/Media-Storage/App_Data/OpenCode/data:/home/dev/.local/share/opencode
+      - /mnt/Media-Storage/App_Data/OpenCode/state:/home/dev/.local/state/opencode
+      - /mnt/Media-Storage/App_Data/OpenCode/cache:/home/dev/.cache
+      - /mnt/Media-Storage/App_Data/OpenCode/projects:/workspace
+      - /mnt/Media-Storage/App_Data/OpenCode/ssh:/home/dev/.ssh
+    working_dir: /workspace
+x-portals:
+  - host: 192.168.0.21
+    name: OpenCode
+    path: /
+    port: 42000
+    scheme: http</code></pre>
+
+    <h3>3. Update flow</h3>
+    <p>New builds land on GHCR automatically (weekly + on any Dockerfile change). TrueNAS detects the new digest and shows an <strong>"update available"</strong> badge in the Apps UI. Click <strong>Upgrade</strong> — it pulls and recreates in one step. No SSH, no manual rebuilds.</p>
+
+    <h3>4. Adding tools</h3>
+    <p>Edit the <a href="https://github.com/NexGen-3D-Printing/opencode-fedora-dev/blob/main/Dockerfile">Dockerfile</a>, push to <code class="inline">main</code>, wait for the green check, then upgrade through the GUI.</p>
+
+    <h3>5. Rollback</h3>
+    <p>Change the image tag to a pinned version (e.g. <code class="inline">:2.4.3</code>) and redeploy. All previous versions stay on GHCR indefinitely.</p>
+  </section>
+
+  <!-- Design decisions -->
+  <section id="design">
+    <h2>Design Decisions</h2>
+    <h3>Why Fedora, not Alpine?</h3>
+    <p>The official OpenCode image uses Alpine/musl. That's fine for the CLI itself, but any prebuilt binary you want to add must be musl-compatible. Fedora/glibc removes that constraint entirely — CUDA toolkits, vendor SDKs, GitHub release tarballs all work out of the box.</p>
+    <h3>Why uid 3001?</h3>
+    <p>The image runs as uid/gid 3001 to match the dataset owner on POSIX ACL datasets (like TrueNAS with <code class="inline">acltype=posix</code>). Files created in mounted volumes are owned by that user, keeping them accessible over SMB and NFS without permission fixes.</p>
+    <h3>Why GitHub Actions, not a local build?</h3>
+    <p>Provenance (verifiable source-to-image chain), availability (runners are always up), and decoupling (the build doesn't depend on your NAS being on). Plus: anyone can read the workflow file and see exactly what gets installed.</p>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p>Built with <a href="https://github.com/anomalyco/opencode">OpenCode</a> · Fedora 45 · GitHub Actions</p>
+    <p><a href="https://github.com/NexGen-3D-Printing/opencode-fedora-dev">GitHub</a> · <a href="https://ghcr.io/nexgen-3d-printing/opencode-fedora-dev">GHCR</a> · MIT License</p>
+  </footer>
+
+</div>
+
+</body>
+</html>

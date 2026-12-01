@@ -1,0 +1,59 @@
+name: build-image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    # Mondays 04:30 UTC
+    - cron: '30 4 * * 1'
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out Dockerfile
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract version from Dockerfile
+        id: ver
+        run: |
+          V=$(grep '^ARG OPENCODE_VERSION=' Dockerfile | cut -d= -f2)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Building OpenCode v$V"
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/opencode-dev:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            dev.opencode.upstream.version=${{ steps.ver.outputs.version }}
+          cache-from: type=gha,scope=opencode-fedora-dev
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (pull what consumers get)
+        run: |
+          docker pull ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }}
+          docker run --rm --entrypoint /bin/sh \
+            ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }} \
+            -c 'opencode --version; id -u; git --version; python3 --version; node --version; go version | head -1; rustc --version; java --version 2>&1 | head -1; cmake --version | head -1'
