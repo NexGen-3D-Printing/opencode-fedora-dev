@@ -11,15 +11,13 @@ LABEL org.opencontainers.image.description="OpenCode dev environment: Fedora 45 
 LABEL org.opencontainers.image.source="https://github.com/NexGen-3D-Printing/opencode-fedora-dev"
 LABEL dev.opencode.upstream.version="${OPENCODE_VERSION}"
 
-# ---- fetch and verify the official glibc build ----
-RUN dnf -y install curl tar xz && \
-    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64-baseline.tar.gz" -o /tmp/opencode-linux-x64-baseline.tar.gz && \
-    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/SHA256SUMS" -o /tmp/SHA256SUMS && \
-    cd /tmp && grep "opencode-linux-x64-baseline.tar.gz" SHA256SUMS | sha256sum -c - && \
-    tar xzf opencode-linux-x64-baseline.tar.gz && \
-    install -m 755 opencode /usr/local/bin/opencode && \
-    rm -f /tmp/opencode-linux-x64-baseline.tar.gz /tmp/SHA256SUMS /tmp/opencode && \
-    dnf -y remove curl && dnf -y clean all
+# ---- fetch and verify the official glibc build (curl/tar/xz are in the base image) ----
+RUN curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64-baseline.tar.gz" -o /tmp/opencode-linux-x64-baseline.tar.gz \
+    && curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/SHA256SUMS" -o /tmp/SHA256SUMS \
+    && cd /tmp && grep "opencode-linux-x64-baseline.tar.gz" SHA256SUMS | sha256sum -c - \
+    && tar xzf opencode-linux-x64-baseline.tar.gz \
+    && install -m 755 opencode /usr/local/bin/opencode \
+    && rm -f /tmp/opencode-linux-x64-baseline.tar.gz /tmp/SHA256SUMS /tmp/opencode
 
 # ---- full dev toolchain (edit this to add/remove tools) ----
 RUN dnf -y install \
