@@ -27,11 +27,11 @@ RUN dnf -y install \
       python3 python3-pip python3-devel uv \
       nodejs npm pnpm \
       golang rust cargo \
-      java-25-openjdk-devel maven gradle \
+      java-25-openjdk-devel maven \
       php php-cli php-common ruby \
       openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel \
       libpq-devel postgresql-devel mysql-devel \
-      docker docker-client podman skopeo buildah \
+      docker podman skopeo buildah \
       openssh-clients sshpass \
       vim nano htop strace lsof iproute net-tools bind-utils \
       which time diffutils patch sed grep findutils coreutils util-linux \
