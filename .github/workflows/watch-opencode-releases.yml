@@ -1,0 +1,52 @@
+name: watch-opencode-releases
+
+on:
+  schedule:
+    # Check every 6 hours for new OpenCode releases
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Get current version from Dockerfile
+        id: cur
+        run: |
+          V=$(grep '^ARG OPENCODE_VERSION=' Dockerfile | cut -d= -f2)
+          echo "current=$V" >> "$GITHUB_OUTPUT"
+          echo "Current pinned version: v$V"
+
+      - name: Check latest upstream release
+        id: latest
+        run: |
+          LATEST=$(curl -s https://api.github.com/repos/anomalyco/opencode/releases/latest \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream: v$LATEST"
+
+      - name: Bump Dockerfile and push if new version
+        if: steps.cur.outputs.current != steps.latest.outputs.latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NEW_VER="${{ steps.latest.outputs.latest }}"
+          OLD_VER="${{ steps.cur.outputs.current }}"
+          echo "Bumping OpenCode version: v$OLD_VER -> v$NEW_VER"
+
+          sed -i "s/^ARG OPENCODE_VERSION=.*/ARG OPENCODE_VERSION=$NEW_VER/" Dockerfile
+          grep '^ARG OPENCODE_VERSION=' Dockerfile
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Dockerfile
+          git commit -m "chore: bump OpenCode to v${NEW_VER} (auto-detected upstream release)"
+          git push origin main
+          echo "Pushed. The build-image workflow will trigger on this push."

@@ -7,6 +7,9 @@ on:
   schedule:
     # Mondays 04:30 UTC
     - cron: '30 4 * * 1'
+  # Rebuild when a new OpenCode release is published upstream
+  repository_dispatch:
+    types: [opencode-release]
 
 jobs:
   build-and-push:
@@ -14,6 +17,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     steps:
       - name: Check out Dockerfile
@@ -60,4 +64,48 @@ jobs:
           IMG="ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}"
           docker pull "$IMG"
           docker run --rm --entrypoint /bin/sh "$IMG" \
-            -c 'opencode --version; id -u; git --version; python3 --version; node --version; go version | head -1; rustc --version; java --version 2>&1 | head -1; cmake --version | head -1'
+            -c 'opencode --version; git --version; python3 --version; node --version; go version | head -1; rustc --version; java -version 2>&1 | head -1; cmake --version | head -1'
+
+      - name: Collect package versions for release notes
+        run: |
+          IMG="ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}"
+          docker run --rm --entrypoint /bin/sh "$IMG" -c '
+            FEDORA_VER=$(rpm -q fedora-repos 2>/dev/null | sed "s/fedora-repos-//; s/-.*//" || echo "45")
+            KERNEL_VER=$(dnf -q repoquery --available kernel 2>/dev/null | sort -V | tail -1 | sed "s/kernel-0://; s/-.*//" || echo "unknown")
+            {
+              echo "### Environment"
+              echo ""
+              echo "| Component | Version |"
+              echo "|-----------|---------|"
+              echo "| Fedora | ${FEDORA_VER} |"
+              echo "| Kernel (latest available) | ${KERNEL_VER} |"
+              echo ""
+              echo "### Dev Packages"
+              echo ""
+              echo "| Package | Version |"
+              echo "|---------|---------|"
+              for pkg in git curl wget jq yq ripgrep fd-find bat eza fzf tree less file tar xz zstd unzip zip p7zip rsync gcc gcc-c++ make cmake ninja-build ccache pkgconf python3 python3-pip python3-devel uv nodejs npm pnpm golang rust cargo java-25-openjdk-devel maven php php-cli php-common ruby openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel libpq-devel postgresql-devel mysql-devel docker podman skopeo buildah openssh-clients sshpass vim nano htop strace lsof iproute net-tools bind-utils which time diffutils patch sed grep findutils coreutils util-linux; do
+                VER=$(rpm -q "$pkg" 2>/dev/null | head -1 | sed "s/^${pkg}-//")
+                if [ -n "$VER" ]; then
+                  echo "| ${pkg} | ${VER} |"
+                fi
+              done
+            } > /tmp/release-notes.md
+          '
+          # Copy the file out of the container
+          CID=$(docker create --entrypoint /bin/sh "$IMG" true)
+          docker cp "$CID":/tmp/release-notes.md ./release-notes.md
+          docker rm "$CID" >/dev/null
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: opencode-v${{ steps.ver.outputs.version }}
+          name: "OpenCode ${{ steps.ver.outputs.version }} — Fedora 45 Dev Image"
+          body_path: release-notes.md
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+          files: |
+            Dockerfile
+            README.md
