@@ -29,12 +29,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract version from Dockerfile
+      - name: Extract version and lowercase owner from Dockerfile
         id: ver
         run: |
           V=$(grep '^ARG OPENCODE_VERSION=' Dockerfile | cut -d= -f2)
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "Building OpenCode v$V"
+          echo "owner=$OWNER" >> "$GITHUB_OUTPUT"
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+          echo "Building OpenCode v$V as ghcr.io/$OWNER/$REPO"
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -42,8 +46,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }}
-            ghcr.io/${{ github.repository_owner }}/opencode-dev:latest
+            ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}
+            ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -53,7 +57,7 @@ jobs:
 
       - name: Smoke test (pull what consumers get)
         run: |
-          docker pull ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }}
-          docker run --rm --entrypoint /bin/sh \
-            ghcr.io/${{ github.repository_owner }}/opencode-dev:${{ steps.ver.outputs.version }} \
+          IMG="ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}"
+          docker pull "$IMG"
+          docker run --rm --entrypoint /bin/sh "$IMG" \
             -c 'opencode --version; id -u; git --version; python3 --version; node --version; go version | head -1; rustc --version; java --version 2>&1 | head -1; cmake --version | head -1'
