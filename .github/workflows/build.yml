@@ -70,9 +70,9 @@ jobs:
         run: |
           IMG="ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}"
           docker run --rm --entrypoint /bin/sh "$IMG" -c '
-            FEDORA_VER=$(rpm -q fedora-repos 2>/dev/null | sed "s/fedora-repos-//; s/-.*//" || echo "45")
-            KERNEL_VER=$(dnf -q repoquery --available kernel 2>/dev/null | sort -V | tail -1 | sed "s/kernel-0://; s/-.*//" || echo "unknown")
             {
+              FEDORA_VER=$(rpm -q fedora-repos 2>/dev/null | sed "s/fedora-repos-//; s/-.*//" || echo "45")
+              KERNEL_VER=$(dnf -q repoquery --available kernel 2>/dev/null | sort -V | tail -1 | sed "s/kernel-0://; s/-.*//" || echo "unknown")
               echo "### Environment"
               echo ""
               echo "| Component | Version |"
@@ -90,12 +90,9 @@ jobs:
                   echo "| ${pkg} | ${VER} |"
                 fi
               done
-            } > /tmp/release-notes.md
-          '
-          # Copy the file out of the container
-          CID=$(docker create --entrypoint /bin/sh "$IMG" true)
-          docker cp "$CID":/tmp/release-notes.md ./release-notes.md
-          docker rm "$CID" >/dev/null
+            }
+          ' > release-notes.md
+          cat release-notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
