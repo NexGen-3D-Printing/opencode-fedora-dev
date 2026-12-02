@@ -2,7 +2,7 @@
 # Built by GitHub Actions, pulled from GHCR by TrueNAS.
 # To add a tool: edit the dnf install line below, push, and the image rebuilds.
 
-ARG OPENCODE_VERSION=2.4.3
+ARG OPENCODE_VERSION=1.19.6
 FROM fedora:45
 ARG OPENCODE_VERSION
 
