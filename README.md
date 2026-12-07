@@ -25,25 +25,79 @@ docker run -d --name opencode \
 
 | Category | Tools |
 |----------|-------|
-| Languages | Python 3.15, Node 22, Go 1.27, Rust 1.100, Java 25, PHP 8.5, Ruby 4.0 |
+| Languages | Python 3, Node, Go, Rust (+rustup/clippy/rustfmt/rust-analyzer), Java 25, PHP, Ruby |
 | Build | gcc, g++, make, cmake, ninja, ccache, pkgconf |
+| **ROCm / HIP** | rocm-hip, hipcc, rocm-clang, rocblas, hipblas, rocm-device-libs, rocm-comgr, rocm-runtime, rocm-core, rocm-smi, rocminfo, rccl, rocwmma, roctracer |
+| **Vulkan** | vulkan-loader, vulkan-headers, vulkan-tools, glslc, glslang, mesa-vulkan-drivers (RADV) |
 | VCS | git, git-lfs |
-| Package managers | pip, uv, npm, pnpm, cargo, maven, gradle, dnf |
+| Package managers | pip, uv, npm, pnpm, cargo, maven, dnf |
 | Containers | docker, podman, skopeo, buildah |
 | Search/Grep | ripgrep, fd, fzf |
 | Terminal | bat, eza, tree, less, htop, strace, lsof |
 | Networking | curl, wget, ssh, net-tools, bind-utils |
-| Databases (dev libs) | libpq, postgresql, mysql |
+| Databases (dev libs) | libpq, postgresql, mysql, libcurl, openssl, zlib |
+| **Android** | android-tools (adb, fastboot) + Android SDK cmdline-tools, platform-tools, build-tools 36, platform android-36 |
 | Misc | jq, yq, vim, nano, rsync, zip/unzip, zstd, xz |
 
 OpenCode itself is the official glibc binary, fetched from the upstream release and verified against SHA256SUMS at build time.
+
+### Building llama.cpp with HIP (AMD GPU, gfx1200/RDNA4)
+
+The image ships the full ROCm HIP toolchain. To build llama.cpp with HIP support:
+
+```bash
+cmake -B build -DGGML_HIP=ON -DCMAKE_HIP_COMPILER=/usr/lib64/rocm/llvm/bin/clang++ \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+`hipcc` (from `rocm-hip`) drives the ROCm clang at `/usr/lib64/rocm/llvm/bin/clang++`. For RDNA4 (gfx1200) target it explicitly:
+
+```bash
+cmake -B build -DGGML_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1200 ...
+```
+
+> **Note:** ROCm 7.2 (Fedora 45) supports gfx1200 natively, so `HSA_OVERRIDE_GFX_VERSION`
+> is usually *not* needed. If your GPU isn't auto-detected, set
+> `HSA_OVERRIDE_GFX_VERSION=12.0.0` at runtime. For static rdna-boosts builds
+> that hit linker relocation overflow, add `-mcmodel=medium` to your HIP flags.
+
+**GPU passthrough** (TrueNAS compose): mount the GPU devices and add the render/video groups:
+```yaml
+devices:
+  - /dev/kfd
+  - /dev/dri
+group_add:
+  - "39"   # video (varies by host — check `getent group video render`)
+  - "105"  # render
+```
+
+### Building llama.cpp with Vulkan
+
+```bash
+cmake -B build -DGGML_VULKAN=ON
+cmake --build build -j
+```
+
+`glslc`/`glslang` compile the shaders; `mesa-vulkan-drivers` (RADV) provides the runtime ICD.
+
+### Android development
+
+The image includes `adb`/`fastboot` (android-tools) plus the Android SDK
+cmdline-tools, platform-tools, build-tools 36, and platform android-36 under
+`/opt/android-sdk` (`$ANDROID_HOME`). Licenses are pre-accepted, so Gradle/AGP
+can auto-install additional platforms. Add extra SDK components anytime:
+
+```bash
+sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+```
 
 ## Tags
 
 | Tag | Meaning |
 |-----|---------|
 | `:latest` | Most recent successful build |
-| `:2.4.3` | Pinned to an OpenCode version |
+| `:2.4.5` | Pinned to an OpenCode version |
 
 ## Adding a tool
 

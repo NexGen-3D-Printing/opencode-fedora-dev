@@ -20,22 +20,59 @@ RUN curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENC
     && rm -f /tmp/opencode-linux-x64-baseline.tar.gz /tmp/SHA256SUMS /tmp/opencode
 
 # ---- full dev toolchain (edit this to add/remove tools) ----
+# Package groups (all in one layer, cleaned in the same RUN):
+#   base utilities | build tools | languages/runtimes | containers | dev libs
+#   ROCm/HIP (llama.cpp HIP builds, gfx1200/RDNA4) | Vulkan (llama.cpp Vulkan) | Android (adb/fastboot)
+# Notes:
+#   - rocm-clang provides /usr/lib64/rocm/llvm/bin/clang++ (amdgcn offload) that hipcc drives.
+#   - rocm-runtime-static provides the hsakmt cmake config; rocm-runtime bundles libhsa-runtime64.
+#   - pkgconf provides pkgconf-pkg-config; gcc-c++ pulls libstdc++-devel/glibc-devel.
+#   - Android SDK (cmdline-tools/platform-tools/build-tools) is installed in the next layer.
 RUN dnf -y install \
       git git-lfs curl wget jq yq ripgrep fd-find bat eza fzf tree less file \
       tar xz zstd unzip zip p7zip rsync \
+      which time diffutils patch sed grep findutils coreutils util-linux \
+      vim nano htop strace lsof iproute net-tools bind-utils \
       gcc gcc-c++ make cmake ninja-build ccache pkgconf \
       python3 python3-pip python3-devel uv \
       nodejs npm pnpm \
-      golang rust cargo \
+      golang rust cargo rustup clippy rustfmt rust-analyzer \
       java-25-openjdk-devel maven \
       php php-cli php-common ruby \
-      openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel \
-      libpq-devel postgresql-devel mysql-devel \
       docker podman skopeo buildah \
       openssh-clients sshpass \
-      vim nano htop strace lsof iproute net-tools bind-utils \
-      which time diffutils patch sed grep findutils coreutils util-linux \
+      openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel \
+      libpq-devel postgresql-devel mysql-devel libcurl-devel \
+      rocm-hip-devel hipcc rocm-clang \
+      rocblas-devel hipblas-devel rocblas hipblas \
+      rocm-device-libs rocm-comgr rocm-comgr-devel \
+      rocm-runtime rocm-runtime-devel rocm-runtime-static \
+      rocm-core rocm-smi rocminfo \
+      rccl rocwmma-devel roctracer \
+      vulkan-loader-devel vulkan-loader vulkan-headers vulkan-tools \
+      glslc glslang mesa-vulkan-drivers \
+      android-tools \
       && dnf -y clean all
+
+# ---- Android SDK (cmdline-tools + platform-tools + build-tools + platform 36) ----
+# sdkmanager needs Java (java-25-openjdk-devel installed above). Licenses are
+# pre-accepted so Gradle/AGP can auto-install additional platforms later.
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+RUN set -e; \
+    mkdir -p "$ANDROID_HOME/cmdline-tools"; \
+    curl -fsSL -o /tmp/cmdline-tools.zip \
+      "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"; \
+    echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  /tmp/cmdline-tools.zip" | sha256sum -c -; \
+    unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools; \
+    mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"; \
+    rm -rf /tmp/cmdline-tools /tmp/cmdline-tools.zip; \
+    yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true; \
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" || true; \
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-36" \
+      || echo "WARN: build-tools/platforms install failed; run sdkmanager later"; \
+    rm -rf "$ANDROID_HOME/.android" /tmp/* 2>/dev/null || true
+ENV PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 # ---- run as root so data paths match the TrueNAS compose mounts under /root/... ----
 # The TrueNAS app mounts config/session/auth at /root/.config/opencode,

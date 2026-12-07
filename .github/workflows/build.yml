@@ -63,8 +63,32 @@ jobs:
         run: |
           IMG="ghcr.io/${{ steps.ver.outputs.owner }}/${{ steps.ver.outputs.repo }}:${{ steps.ver.outputs.version }}"
           docker pull "$IMG"
-          docker run --rm --entrypoint /bin/sh "$IMG" \
-            -c 'opencode --version; git --version; python3 --version; node --version; go version | head -1; rustc --version; java -version 2>&1 | head -1; cmake --version | head -1'
+          docker run --rm --entrypoint /bin/sh "$IMG" -c '
+            set -e
+            echo "== core toolchain =="
+            opencode --version
+            git --version
+            python3 --version
+            node --version
+            go version 2>&1 | head -1
+            rustc --version 2>&1 | head -1
+            cargo --version 2>&1 | head -1
+            java -version 2>&1 | head -1
+            cmake --version 2>&1 | head -1
+            echo "== GPU / ROCm-HIP toolchain =="
+            for t in hipcc rocminfo rocm-smi rocblasinfo glslc glslangValidator vulkaninfo; do
+              command -v "$t" >/dev/null 2>&1 && echo "OK      $t" || echo "MISSING $t"
+            done
+            test -x /usr/lib64/rocm/llvm/bin/clang++ && echo "OK      rocm-clang++" || echo "MISSING rocm-clang++"
+            echo "== Rust extras =="
+            for t in rustup rustfmt cargo-clippy; do
+              command -v "$t" >/dev/null 2>&1 && echo "OK      $t" || echo "MISSING $t"
+            done
+            echo "== Android =="
+            for t in adb fastboot sdkmanager avdmanager; do
+              command -v "$t" >/dev/null 2>&1 && echo "OK      $t" || echo "MISSING $t"
+            done
+          '
 
       - name: Collect package versions for release notes
         run: |
