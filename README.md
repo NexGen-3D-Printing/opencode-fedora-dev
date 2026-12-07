@@ -26,17 +26,20 @@ docker run -d --name opencode \
 | Category | Tools |
 |----------|-------|
 | Languages | Python 3, Node, Go, Rust (+rustup-init, clippy, rustfmt, rust-analyzer), Java 25, PHP, Ruby |
-| Build | gcc, g++, make, cmake, ninja, ccache, pkgconf |
+| Build | gcc, g++, make, cmake, ninja, ccache, pkgconf, autoconf, automake, libtool, nasm |
+| **C/C++ toolchain** | clang, lld (`-fuse-ld=lld`; default `ld` stays binutils), clangd, clang-format, clang-tidy, gdb, lldb, valgrind, gfortran |
 | **ROCm / HIP** | rocm-hip, hipcc, rocm-clang, rocblas, hipblas, rocm-device-libs, rocm-comgr, rocm-runtime, rocm-core, rocm-smi, rocminfo, rccl, rocwmma, roctracer |
-| **Vulkan** | vulkan-loader, vulkan-headers, vulkan-tools, glslc, glslang, mesa-vulkan-drivers (RADV) |
-| VCS | git, git-lfs |
-| Package managers | pip, uv, npm, pnpm, cargo, maven, dnf |
-| Containers | docker, podman, skopeo, buildah |
+| **Vulkan** | vulkan-loader, vulkan-headers, vulkan-tools, vulkan-validation-layers, glslc, glslang, spirv-tools, mesa-vulkan-drivers (RADV) |
+| VCS | git, git-lfs, gh (GitHub CLI), lazygit, git-delta |
+| Package managers | pip, uv, npm, pnpm, yarn, cargo, maven, dnf |
+| Containers | docker, podman, podman-compose, skopeo, buildah |
 | Search/Grep | ripgrep, fd, fzf |
-| Terminal | bat, eza, tree, less, htop, strace, lsof |
-| Networking | curl, wget, ssh, net-tools, bind-utils |
-| Databases (dev libs) | libpq, postgresql, mysql, libcurl, openssl, zlib |
+| Terminal | bat, eza, tree, less, htop, btop, tmux, strace, lsof, neovim |
+| Networking | curl, wget, ssh, net-tools, bind-utils, socat, ncat, tcpdump, iputils (ping) |
+| Databases | libpq, postgresql, mysql, libcurl, openssl, zlib (+ postgresql/mysql **servers** for local dev) |
 | **Android** | android-tools (adb, fastboot) + Android SDK cmdline-tools, platform-tools, build-tools 36, platform android-36 |
+| Linting / QA | ShellCheck, hadolint (Dockerfile), clang-tidy, clang-format |
+| Other libs | protobuf (protoc), openblas, numactl, libdrm, elfutils-libelf, gtest, rclone |
 | Misc | jq, yq, vim, nano, rsync, zip/unzip, zstd, xz |
 
 OpenCode itself is the official glibc binary, fetched from the upstream release and verified against SHA256SUMS at build time.

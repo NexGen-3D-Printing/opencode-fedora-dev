@@ -23,10 +23,17 @@ RUN curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENC
 # Package groups (all in one layer, cleaned in the same RUN):
 #   base utilities | build tools | languages/runtimes | containers | dev libs
 #   ROCm/HIP (llama.cpp HIP builds, gfx1200/RDNA4) | Vulkan (llama.cpp Vulkan) | Android (adb/fastboot)
+#   C/C++ toolchain (clang/lld/autotools/gdb/lldb) | profiling + GPU/C++ dev libs
+#   CPU BLAS + Fortran | DB servers | dev QoL (tmux/gh/linters/git) | network debugging
 # Notes:
 #   - rocm-clang provides /usr/lib64/rocm/llvm/bin/clang++ (amdgcn offload) that hipcc drives.
+#   - system clang/lld live under /usr/lib64/llvm*; lld registers /usr/bin/ld at
+#     priority 1 so the default linker stays binutils' ld.bfd (priority 50). Use
+#     -fuse-ld=lld explicitly. gcc remains the default cc/c++.
 #   - rocm-runtime-static provides the hsakmt cmake config; rocm-runtime bundles libhsa-runtime64.
 #   - pkgconf provides pkgconf-pkg-config; gcc-c++ pulls libstdc++-devel/glibc-devel.
+#   - postgresql/mysql are the DB *servers* (client dev libs are already above);
+#     services don't autostart in the container, they're there for local dev/testing.
 #   - Android SDK (cmdline-tools/platform-tools/build-tools) is installed in the next layer.
 RUN dnf -y install \
       git git-lfs curl wget jq yq ripgrep fd-find bat eza fzf tree less file \
@@ -52,6 +59,15 @@ RUN dnf -y install \
       vulkan-loader-devel vulkan-loader vulkan-headers vulkan-tools \
       glslc glslang mesa-vulkan-drivers \
       android-tools \
+      autoconf automake libtool nasm \
+      clang lld clang-tools-extra gdb lldb \
+      valgrind vulkan-validation-layers spirv-tools gtest-devel \
+      libdrm-devel elfutils-libelf-devel numactl numactl-devel \
+      protobuf-compiler protobuf-devel \
+      openblas openblas-devel gcc-gfortran \
+      postgresql mysql \
+      tmux gh ShellCheck hadolint neovim btop lazygit git-delta rclone podman-compose yarnpkg \
+      socat nmap-ncat tcpdump iputils \
       && dnf -y clean all
 
 # ---- Android SDK (cmdline-tools + platform-tools + build-tools + platform 36) ----
