@@ -24,29 +24,93 @@ jobs:
           echo "current=$V" >> "$GITHUB_OUTPUT"
           echo "Current pinned version: v$V"
 
-      - name: Check latest upstream release
+      - name: Check latest upstream release (with semantic version comparison)
         id: latest
         run: |
-          LATEST=$(curl -s https://api.github.com/repos/anomalyco/opencode/releases/latest \
-            | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
+          # Fetch all non-prerelease releases, pick highest semantic version
+          LATEST=$(curl -s "https://api.github.com/repos/anomalyco/opencode/releases?per_page=100" \
+            | python3 << 'EOF'
+          import json
+          import sys
+          from packaging import version
+          
+          releases = json.load(sys.stdin)
+          valid = [r for r in releases if not r.get('prerelease', False)]
+          
+          if not valid:
+              print("ERROR", file=sys.stderr)
+              sys.exit(1)
+          
+          # Sort by semantic version, highest first
+          valid.sort(key=lambda r: version.parse(r['tag_name'].lstrip('v')), reverse=True)
+          
+          top = valid[0]['tag_name'].lstrip('v')
+          print(top)
+          EOF
+          )
+          
+          if [ -z "$LATEST" ]; then
+            echo "❌ Failed to fetch latest release"
+            exit 1
+          fi
+          
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-          echo "Latest upstream: v$LATEST"
+          echo "Latest upstream (semantic highest): v$LATEST"
 
-      - name: Bump Dockerfile and push if new version
+      - name: Bump Dockerfile only if upgrade (no-downgrade guard)
+        id: bump
         if: steps.cur.outputs.current != steps.latest.outputs.latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NEW_VER="${{ steps.latest.outputs.latest }}"
           OLD_VER="${{ steps.cur.outputs.current }}"
-          echo "Bumping OpenCode version: v$OLD_VER -> v$NEW_VER"
-
+          
+          echo "Comparing: v$OLD_VER (current) vs v$NEW_VER (latest)"
+          
+          # Semantic version comparison to prevent downgrades
+          python3 << 'PYEOF'
+          import sys
+          from packaging import version
+          
+          old = "${{ steps.cur.outputs.current }}"
+          new = "${{ steps.latest.outputs.latest }}"
+          
+          try:
+              v_old = version.parse(old)
+              v_new = version.parse(new)
+              
+              print(f"Current: v{old} -> {v_old}")
+              print(f"Latest:  v{new} -> {v_new}")
+              
+              if v_new <= v_old:
+                  print(f"❌ Downgrade detected: v{new} <= v{old}")
+                  print("Skipping bump (no-downgrade guard active)")
+                  sys.exit(1)
+                  
+              print(f"✅ Upgrade detected: v{new} > v{old}")
+              sys.exit(0)
+          except Exception as e:
+              print(f"❌ Version comparison failed: {e}", file=sys.stderr)
+              sys.exit(1)
+          PYEOF
+          
+          if [ $? -ne 0 ]; then
+            echo "::warning::No upgrade available (downgrade guard triggered)"
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          
+          echo "✅ Bumping OpenCode version: v$OLD_VER -> v$NEW_VER"
+          
           sed -i "s/^ARG OPENCODE_VERSION=.*/ARG OPENCODE_VERSION=$NEW_VER/" Dockerfile
           grep '^ARG OPENCODE_VERSION=' Dockerfile
-
+          
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Dockerfile
           git commit -m "chore: bump OpenCode to v${NEW_VER} (auto-detected upstream release)"
           git push origin main
-          echo "Pushed. The build-image workflow will trigger on this push."
+          
+          echo "bumped=true" >> "$GITHUB_OUTPUT"
+          echo "✅ Pushed. The build-image workflow will trigger on this push."
