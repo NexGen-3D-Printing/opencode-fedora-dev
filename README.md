@@ -25,7 +25,7 @@ docker run -d --name opencode \
 
 | Category | Tools |
 |----------|-------|
-| Languages | Python 3, Node, Go, Rust (+rustup/clippy/rustfmt/rust-analyzer), Java 25, PHP, Ruby |
+| Languages | Python 3, Node, Go, Rust (+rustup-init, clippy, rustfmt, rust-analyzer), Java 25, PHP, Ruby |
 | Build | gcc, g++, make, cmake, ninja, ccache, pkgconf |
 | **ROCm / HIP** | rocm-hip, hipcc, rocm-clang, rocblas, hipblas, rocm-device-libs, rocm-comgr, rocm-runtime, rocm-core, rocm-smi, rocminfo, rccl, rocwmma, roctracer |
 | **Vulkan** | vulkan-loader, vulkan-headers, vulkan-tools, glslc, glslang, mesa-vulkan-drivers (RADV) |
@@ -91,6 +91,13 @@ can auto-install additional platforms. Add extra SDK components anytime:
 ```bash
 sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
 ```
+
+### Rust toolchain
+
+The system Rust toolchain (`rustc`, `cargo`, `clippy`, `rustfmt`, `rust-analyzer`)
+is on PATH and ready to use. Note that Fedora's `rustup` package only ships the
+**installer** (`rustup-init`) — if you want rustup-managed toolchains (nightly,
+pinned versions, extra targets), run `rustup-init` once inside the container.
 
 ## Tags
 

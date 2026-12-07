@@ -76,12 +76,14 @@ jobs:
             java -version 2>&1 | head -1
             cmake --version 2>&1 | head -1
             echo "== GPU / ROCm-HIP toolchain =="
-            for t in hipcc rocminfo rocm-smi rocblasinfo glslc glslangValidator vulkaninfo; do
+            for t in hipcc rocminfo rocm-smi glslc glslangValidator vulkaninfo; do
               command -v "$t" >/dev/null 2>&1 && echo "OK      $t" || echo "MISSING $t"
             done
             test -x /usr/lib64/rocm/llvm/bin/clang++ && echo "OK      rocm-clang++" || echo "MISSING rocm-clang++"
+            test -f /usr/lib64/librocblas.so && echo "OK      librocblas.so" || echo "MISSING librocblas.so"
+            test -d /usr/lib64/rocblas/library && echo "OK      rocblas kernel library" || echo "MISSING rocblas kernel library"
             echo "== Rust extras =="
-            for t in rustup rustfmt cargo-clippy; do
+            for t in rustup-init rustfmt cargo-clippy rust-analyzer; do
               command -v "$t" >/dev/null 2>&1 && echo "OK      $t" || echo "MISSING $t"
             done
             echo "== Android =="
@@ -108,7 +110,7 @@ jobs:
               echo ""
               echo "| Package | Version |"
               echo "|---------|---------|"
-              for pkg in git curl wget jq yq ripgrep fd-find bat eza fzf tree less file tar xz zstd unzip zip p7zip rsync gcc gcc-c++ make cmake ninja-build ccache pkgconf python3 python3-pip python3-devel uv nodejs npm pnpm golang rust cargo java-25-openjdk-devel maven php php-cli php-common ruby openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel libpq-devel postgresql-devel mysql-devel docker podman skopeo buildah openssh-clients sshpass vim nano htop strace lsof iproute net-tools bind-utils which time diffutils patch sed grep findutils coreutils util-linux; do
+              for pkg in git curl wget jq yq ripgrep fd-find bat eza fzf tree less file tar xz zstd unzip zip p7zip rsync gcc gcc-c++ make cmake ninja-build ccache pkgconf python3 python3-pip python3-devel uv nodejs npm pnpm golang rust cargo rustup clippy rustfmt rust-analyzer java-25-openjdk-devel maven php php-cli php-common ruby openssl-devel libffi-devel zlib-devel bzip2-devel xz-devel sqlite-devel libpq-devel postgresql-devel mysql-devel libcurl-devel docker podman skopeo buildah openssh-clients sshpass vim nano htop strace lsof iproute net-tools bind-utils which time diffutils patch sed grep findutils coreutils util-linux rocm-hip-devel hipcc rocm-clang rocblas hipblas rocm-device-libs rocm-comgr rocm-runtime rocm-core rocm-smi rocminfo rccl rocwmma-devel roctracer vulkan-loader-devel vulkan-loader vulkan-headers vulkan-tools glslc glslang mesa-vulkan-drivers android-tools; do
                 VER=$(rpm -q "$pkg" 2>/dev/null | head -1 | sed "s/^${pkg}-//")
                 if [ -n "$VER" ]; then
                   echo "| ${pkg} | ${VER} |"

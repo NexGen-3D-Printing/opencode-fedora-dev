@@ -24,93 +24,120 @@ jobs:
           echo "current=$V" >> "$GITHUB_OUTPUT"
           echo "Current pinned version: v$V"
 
-      - name: Check latest upstream release (with semantic version comparison)
+      - name: Check latest upstream release (semantic version, authenticated)
         id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Fetch all non-prerelease releases, pick highest semantic version
-          LATEST=$(curl -s "https://api.github.com/repos/anomalyco/opencode/releases?per_page=100" \
-            | python3 << 'EOF'
-          import json
-          import sys
-          from packaging import version
-          
-          releases = json.load(sys.stdin)
-          valid = [r for r in releases if not r.get('prerelease', False)]
-          
-          if not valid:
-              print("ERROR", file=sys.stderr)
-              sys.exit(1)
-          
-          # Sort by semantic version, highest first
-          valid.sort(key=lambda r: version.parse(r['tag_name'].lstrip('v')), reverse=True)
-          
-          top = valid[0]['tag_name'].lstrip('v')
-          print(top)
-          EOF
-          )
-          
-          if [ -z "$LATEST" ]; then
-            echo "❌ Failed to fetch latest release"
+          # Fetch all non-prerelease releases, pick highest semantic version.
+          # Authenticated (GITHUB_TOKEN) to avoid unauthenticated rate limits;
+          # retries 3x on transient failures before giving up.
+          CODE=""
+          BODY=""
+          for attempt in 1 2 3; do
+            RESPONSE=$(curl -sS -w '\n%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/anomalyco/opencode/releases?per_page=100" || true)
+            CODE=$(printf '%s' "$RESPONSE" | tail -n1)
+            BODY=$(printf '%s' "$RESPONSE" | sed '$d')
+            if [ "$CODE" = "200" ]; then
+              break
+            fi
+            echo "Attempt $attempt failed (HTTP '$CODE'), retrying in 15s..."
+            sleep 15
+          done
+          if [ "$CODE" != "200" ]; then
+            echo "::error::Failed to fetch upstream releases after 3 attempts (last HTTP '$CODE')"
             exit 1
           fi
-          
+          printf '%s' "$BODY" > /tmp/releases.json
+
+          LATEST=$(python3 << 'EOF'
+          import json, re, sys
+
+          def semver_key(tag):
+              m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)', tag)
+              return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+          try:
+              with open('/tmp/releases.json') as f:
+                  releases = json.load(f)
+          except (json.JSONDecodeError, OSError) as e:
+              print(f"ERROR: cannot parse releases JSON: {e}", file=sys.stderr)
+              sys.exit(1)
+
+          if not isinstance(releases, list):
+              msg = releases.get('message', 'unknown') if isinstance(releases, dict) else str(releases)
+              print(f"ERROR: unexpected API response: {msg}", file=sys.stderr)
+              sys.exit(1)
+
+          valid = [r for r in releases
+                   if not r.get('prerelease', False) and not r.get('draft', False)]
+          if not valid:
+              print("ERROR: no valid (non-prerelease, non-draft) releases found", file=sys.stderr)
+              sys.exit(1)
+
+          valid.sort(key=lambda r: semver_key(r['tag_name']), reverse=True)
+          print(valid[0]['tag_name'].lstrip('v'))
+          EOF
+          )
+
+          if [ -z "$LATEST" ]; then
+            echo "::error::Failed to parse latest release from API response"
+            exit 1
+          fi
+
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
           echo "Latest upstream (semantic highest): v$LATEST"
 
       - name: Bump Dockerfile only if upgrade (no-downgrade guard)
         id: bump
         if: steps.cur.outputs.current != steps.latest.outputs.latest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NEW_VER="${{ steps.latest.outputs.latest }}"
           OLD_VER="${{ steps.cur.outputs.current }}"
-          
+
           echo "Comparing: v$OLD_VER (current) vs v$NEW_VER (latest)"
-          
-          # Semantic version comparison to prevent downgrades
-          python3 << 'PYEOF'
-          import sys
-          from packaging import version
-          
-          old = "${{ steps.cur.outputs.current }}"
-          new = "${{ steps.latest.outputs.latest }}"
-          
-          try:
-              v_old = version.parse(old)
-              v_new = version.parse(new)
-              
-              print(f"Current: v{old} -> {v_old}")
-              print(f"Latest:  v{new} -> {v_new}")
-              
-              if v_new <= v_old:
-                  print(f"❌ Downgrade detected: v{new} <= v{old}")
-                  print("Skipping bump (no-downgrade guard active)")
-                  sys.exit(1)
-                  
-              print(f"✅ Upgrade detected: v{new} > v{old}")
-              sys.exit(0)
-          except Exception as e:
-              print(f"❌ Version comparison failed: {e}", file=sys.stderr)
+
+          # Semantic comparison to prevent downgrades. Pure-python (no deps).
+          # The `if !` guard keeps this safe under bash -e (a failing python
+          # here must NOT abort the step before the graceful-skip branch).
+          if ! OLD_VER="$OLD_VER" NEW_VER="$NEW_VER" python3 << 'PYEOF'
+          import os, re, sys
+
+          def semver(v):
+              m = re.match(r'^(\d+)\.(\d+)\.(\d+)', v)
+              return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+          old, new = os.environ['OLD_VER'], os.environ['NEW_VER']
+          v_old, v_new = semver(old), semver(new)
+          print(f"Current: v{old} -> {v_old}")
+          print(f"Latest:  v{new} -> {v_new}")
+
+          if v_new <= v_old:
+              print(f"No upgrade: v{new} <= v{old} (no-downgrade guard active)")
               sys.exit(1)
+
+          print(f"Upgrade available: v{new} > v{old}")
+          sys.exit(0)
           PYEOF
-          
-          if [ $? -ne 0 ]; then
+          then
             echo "::warning::No upgrade available (downgrade guard triggered)"
             echo "bumped=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          
+
           echo "✅ Bumping OpenCode version: v$OLD_VER -> v$NEW_VER"
-          
+
           sed -i "s/^ARG OPENCODE_VERSION=.*/ARG OPENCODE_VERSION=$NEW_VER/" Dockerfile
           grep '^ARG OPENCODE_VERSION=' Dockerfile
-          
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Dockerfile
           git commit -m "chore: bump OpenCode to v${NEW_VER} (auto-detected upstream release)"
           git push origin main
-          
+
           echo "bumped=true" >> "$GITHUB_OUTPUT"
           echo "✅ Pushed. The build-image workflow will trigger on this push."
